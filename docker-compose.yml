@@ -1,0 +1,266 @@
+version: "3.9"
+
+networks:
+  retail-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  mysql-data:
+  sqlite-data:
+  rabbitmq-data:
+  mongo-data:        # E-Commerce (MongoDB)
+  crm-postgres-data: # CRM (PostgreSQL)
+
+services:
+  # ─────────────────────────────────────────
+  # INFRASTRUCTURE
+  # ─────────────────────────────────────────
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-admin123}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - retail-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-pos
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos_db}
+      POSTGRES_USER: ${POSTGRES_USER:-pos_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASS:-pos_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./pos-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - retail-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pos_user} -d ${POSTGRES_DB:-pos_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    image: mysql:8.3
+    container_name: mysql-inventory
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DB:-inventory_db}
+      MYSQL_USER: ${MYSQL_USER:-inv_user}
+      MYSQL_PASSWORD: ${MYSQL_PASS:-inv_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASS:-rootpass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./inventory-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - retail-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: mongo-ecommerce
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - retail-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-crm:
+    image: postgres:16-alpine
+    container_name: postgres-crm
+    environment:
+      POSTGRES_DB: ${CRM_POSTGRES_DB:-crm_db}
+      POSTGRES_USER: ${CRM_POSTGRES_USER:-crm_user}
+      POSTGRES_PASSWORD: ${CRM_POSTGRES_PASS:-crm_pass}
+    ports:
+      - "5433:5432"
+    volumes:
+      - crm-postgres-data:/var/lib/postgresql/data
+      - ./crm-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - retail-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CRM_POSTGRES_USER:-crm_user} -d ${CRM_POSTGRES_DB:-crm_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────
+  # APPLICATION SERVICES
+  # ─────────────────────────────────────────
+
+  pos-service:
+    build:
+      context: ./pos-service
+      dockerfile: Dockerfile
+    container_name: pos-service
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-pos_db}
+      DB_USER: ${POSTGRES_USER:-pos_user}
+      DB_PASS: ${POSTGRES_PASS:-pos_pass}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASS:-admin123}@rabbitmq:5672
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  inventory-service:
+    build:
+      context: ./inventory-service
+      dockerfile: Dockerfile
+    container_name: inventory-service
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DB:-inventory_db}
+      DB_USER: ${MYSQL_USER:-inv_user}
+      DB_PASS: ${MYSQL_PASS:-inv_pass}
+      SOAP_PORT: 8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  accounting-service:
+    build:
+      context: ./accounting-service
+      dockerfile: Dockerfile
+    container_name: accounting-service
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      SQLITE_PATH: /data/accounting.db
+      CSV_PATH: /data/journal.csv
+    volumes:
+      - sqlite-data:/data
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  ecommerce-service:
+    build:
+      context: ./ecommerce-service
+      dockerfile: Dockerfile
+    container_name: ecommerce-service
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/${ECOMMERCE_DB:-ecommerce_db}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASS:-admin123}@rabbitmq:5672
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  crm-service:
+    build:
+      context: ./crm-service
+      dockerfile: Dockerfile
+    container_name: crm-service
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      CRM_DB_HOST: postgres-crm
+      CRM_DB_PORT: 5432
+      CRM_DB_NAME: ${CRM_POSTGRES_DB:-crm_db}
+      CRM_DB_USER: ${CRM_POSTGRES_USER:-crm_user}
+      CRM_DB_PASS: ${CRM_POSTGRES_PASS:-crm_pass}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASS:-admin123}@rabbitmq:5672
+    depends_on:
+      postgres-crm:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # INTEGRATION LAYER
+  # ─────────────────────────────────────────
+
+  integration-service:
+    build:
+      context: ./integration-layer
+      dockerfile: Dockerfile
+    container_name: integration-service
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASS:-admin123}@rabbitmq:5672
+      EXCHANGE_NAME: retail.topic
+      QUEUE_INVENTORY: queue.inventory
+      QUEUE_ACCOUNTING: queue.accounting
+      QUEUE_CRM: queue.crm
+      INVENTORY_SERVICE_URL: http://inventory-service:8080
+      ACCOUNTING_SERVICE_URL: http://accounting-service:8081
+      CRM_SERVICE_URL: http://crm-service:5000
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - retail-network
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────
+  # DASHBOARD (Web UI)
+  # ─────────────────────────────────────────
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: dashboard
+    ports:
+      - "8888:80"
+    depends_on:
+      - pos-service
+      - accounting-service
+    networks:
+      - retail-network
+    restart: unless-stopped

@@ -1,0 +1,15 @@
+FROM golang:1.22-alpine AS builder
+RUN apk add --no-cache gcc musl-dev
+WORKDIR /app
+COPY go.mod ./
+COPY . .
+RUN go mod tidy
+RUN CGO_ENABLED=1 go build -o accounting-service .
+
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates
+WORKDIR /app
+COPY --from=builder /app/accounting-service .
+RUN mkdir -p /data
+EXPOSE 8081
+CMD ["./accounting-service"]

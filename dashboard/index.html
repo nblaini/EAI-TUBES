@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Omnichannel Retail Integration Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+    header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 16px 32px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; color: #f1f5f9; }
+    header span { font-size: 0.75rem; background: #3b82f6; color: white; padding: 2px 8px; border-radius: 9999px; }
+
+    .main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+
+    .services-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 28px;
+    }
+    .service-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .service-card .label { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .service-card .name { font-size: 0.9rem; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .service-card .port { font-size: 0.75rem; color: #64748b; }
+    .service-card .status {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; font-weight: 600; padding: 3px 10px;
+      border-radius: 9999px; width: fit-content; margin-top: 4px;
+    }
+    .status.online { background: #14532d; color: #4ade80; }
+    .status.offline { background: #7f1d1d; color: #f87171; }
+    .status.checking { background: #1e3a5f; color: #93c5fd; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    .full-col { margin-bottom: 20px; }
+
+    .panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 20px; border-bottom: 1px solid #334155;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .panel-header h2 { font-size: 0.9rem; font-weight: 600; color: #f1f5f9; }
+    .panel-header .badge {
+      font-size: 0.7rem; background: #0f172a; color: #94a3b8;
+      padding: 2px 8px; border-radius: 9999px; border: 1px solid #334155;
+    }
+    .panel-body { padding: 16px 20px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: span 2; }
+    label { font-size: 0.75rem; color: #94a3b8; font-weight: 500; }
+    input, select {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      color: #e2e8f0; padding: 8px 12px; font-size: 0.85rem; outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: #3b82f6; }
+
+    .items-container { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .item-row {
+      display: grid; grid-template-columns: 1.5fr 1.5fr 0.5fr 1fr auto;
+      gap: 8px; align-items: center;
+    }
+    .btn-remove {
+      background: #7f1d1d; border: none; color: #f87171; border-radius: 6px;
+      padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+    }
+    .btn-add {
+      background: #1e3a5f; border: 1px dashed #3b82f6; color: #93c5fd;
+      border-radius: 8px; padding: 8px; cursor: pointer; font-size: 0.8rem;
+      width: 100%; margin-top: 8px; transition: background 0.2s;
+    }
+    .btn-add:hover { background: #1d4ed8; color: white; }
+    .btn-submit {
+      background: #3b82f6; border: none; color: white; border-radius: 8px;
+      padding: 10px 20px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+      width: 100%; margin-top: 12px; transition: background 0.2s;
+    }
+    .btn-submit:hover { background: #2563eb; }
+    .btn-submit:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    .alert {
+      padding: 10px 14px; border-radius: 8px; font-size: 0.8rem; margin-top: 12px;
+      display: none;
+    }
+    .alert.success { background: #14532d; color: #4ade80; border: 1px solid #166534; display: block; }
+    .alert.error { background: #7f1d1d; color: #f87171; border: 1px solid #991b1b; display: block; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th { color: #64748b; text-align: left; padding: 8px 12px; border-bottom: 1px solid #334155; font-weight: 500; }
+    td { padding: 10px 12px; border-bottom: 1px solid #1e293b; color: #cbd5e1; }
+    tr:hover td { background: #0f172a; }
+    .badge-sale { background: #14532d; color: #4ade80; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; }
+    .badge-refund { background: #7c2d12; color: #fb923c; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; }
+    .badge-order { background: #78350f; color: #fcd34d; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; }
+    .badge-completed { background: #1e3a5f; color: #93c5fd; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; }
+    .badge-ecommerce { background: #6b21a8; color: #c084fc; padding: 2px 8px; border-radius: 9999px; font-size: 0.7rem; }
+
+    .empty { text-align: center; padding: 32px; color: #64748b; font-size: 0.85rem; }
+
+    .refresh-btn {
+      background: #0f172a; border: 1px solid #334155; color: #94a3b8;
+      border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 0.75rem;
+    }
+    .refresh-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+
+    .total-badge { font-size: 0.85rem; font-weight: 700; color: #4ade80; }
+
+    @media (max-width: 1200px) {
+      .services-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 900px) {
+      .services-grid { grid-template-columns: repeat(2, 1fr); }
+      .two-col { grid-template-columns: 1fr; }
+      .item-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🏪 Omnichannel Retail Integration Dashboard</h1>
+    </div>
+    <span>EAI — SI-48-03</span>
+  </header>
+
+  <div class="main">
+    <!-- 6 Service Cards -->
+    <div class="services-grid" id="services-grid">
+      <div class="service-card">
+        <div class="label">Service 1</div>
+        <div class="name">POS Service</div>
+        <div class="port">Node.js · :3000</div>
+        <div class="status checking" id="status-pos"><span class="dot"></span> Checking...</div>
+      </div>
+      <div class="service-card">
+        <div class="label">Service 2</div>
+        <div class="name">E-commerce Service</div>
+        <div class="port">REST API · :4000</div>
+        <div class="status checking" id="status-ecom"><span class="dot"></span> Checking...</div>
+      </div>
+      <div class="service-card">
+        <div class="label">Service 3</div>
+        <div class="name">CRM Service</div>
+        <div class="port">Core API · :5000</div>
+        <div class="status checking" id="status-crm"><span class="dot"></span> Checking...</div>
+      </div>
+      <div class="service-card">
+        <div class="label">Service 4</div>
+        <div class="name">Inventory Service</div>
+        <div class="port">Python SOAP · :8080</div>
+        <div class="status checking" id="status-inv"><span class="dot"></span> Checking...</div>
+      </div>
+      <div class="service-card">
+        <div class="label">Service 5</div>
+        <div class="name">Accounting Service</div>
+        <div class="port">Go · :8081</div>
+        <div class="status checking" id="status-acc"><span class="dot"></span> Checking...</div>
+      </div>
+      <div class="service-card">
+        <div class="label">Service 6</div>
+        <div class="name">Integration Layer</div>
+        <div class="port">RabbitMQ · :5672</div>
+        <div class="status checking" id="status-int"><span class="dot"></span> Checking...</div>
+      </div>
+    </div>
+
+    <!-- Form Transaksi + Inventory -->
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📦 Buat Transaksi Baru (POS Kasir)</h2>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Cashier ID</label>
+              <input type="text" id="cashier_id" value="C001" placeholder="C001"/>
+            </div>
+            <div class="form-group">
+              <label>Customer ID</label>
+              <input type="text" id="customer_id" value="U001" placeholder="U001"/>
+            </div>
+            <div class="form-group full">
+              <label>Items</label>
+              <div class="items-container" id="items-container">
+                <div class="item-row">
+                  <input type="text" placeholder="Product ID" value="PROD-001" class="prod-id"/>
+                  <input type="text" placeholder="Nama Produk" value="Laptop Stand" class="prod-name"/>
+                  <input type="number" placeholder="Qty" value="1" min="1" class="prod-qty"/>
+                  <input type="number" placeholder="Harga" value="150000" min="0" class="prod-price"/>
+                  <button class="btn-remove" onclick="removeItem(this)">✕</button>
+                </div>
+              </div>
+              <button class="btn-add" onclick="addItem()">+ Tambah Item</button>
+            </div>
+          </div>
+          <button class="btn-submit" id="btn-submit" onclick="submitTransaction()">
+            Kirim Transaksi → POS Service
+          </button>
+          <div class="alert" id="alert-box"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📊 Inventory Stock</h2>
+          <button class="refresh-btn" onclick="loadInventory()">↻ Refresh</button>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product ID</th>
+                  <th>Nama</th>
+                  <th>Stock</th>
+                  <th>Harga</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-table">
+                <tr><td colspan="4" class="empty">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- E-commerce + CRM -->
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>🌐 E-commerce Online Orders</h2>
+          <button class="refresh-btn" onclick="loadEcommerceOrders()">↻ Refresh</button>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer Name</th>
+                  <th>Email</th>
+                  <th>Total Amount</th>
+                </tr>
+              </thead>
+              <tbody id="ecommerce-table">
+                <tr><td colspan="4" class="empty">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>👥 CRM Core Customers Database</h2>
+          <button class="refresh-btn" onclick="loadCRMCustomers()">↻ Refresh</button>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer ID</th>
+                  <th>Nama Pelanggan</th>
+                  <th>Email / Kontak</th>
+                  <th>Status Loyalitas</th>
+                </tr>
+              </thead>
+              <tbody id="crm-table">
+                <tr><td colspan="4" class="empty">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Riwayat Transaksi -->
+    <div class="panel full-col">
+      <div class="panel-header">
+        <h2>🧾 Riwayat Transaksi (POS Service)</h2>
+        <button class="refresh-btn" onclick="loadTransactions()">↻ Refresh</button>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Cashier</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="transactions-table">
+              <tr><td colspan="6" class="empty">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Jurnal Akuntansi -->
+    <div class="panel full-col">
+      <div class="panel-header">
+        <h2>📒 Jurnal Akuntansi (Accounting Service)</h2>
+        <button class="refresh-btn" onclick="loadJournal()">↻ Refresh</button>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Event Type</th>
+                <th>Product ID</th>
+                <th>Subtotal</th>
+                <th>Total Amount</th>
+                <th>Recorded At</th>
+              </tr>
+            </thead>
+            <tbody id="journal-table">
+              <tr><td colspan="6" class="empty">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const POS_URL  = 'http://localhost:3000';
+    const ECOM_URL = 'http://localhost:4000';
+    const CRM_URL  = 'http://localhost:5000';
+    const INV_URL  = 'http://localhost:8080';
+    const ACC_URL  = 'http://localhost:8081';
+
+    // ── Health Checks ──────────────────────────────────────────────────────
+    async function checkHealth(url, elementId) {
+      const el = document.getElementById(elementId);
+      try {
+        const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          el.className = 'status online';
+          el.innerHTML = '<span class="dot"></span> Online';
+        } else throw new Error();
+      } catch {
+        el.className = 'status offline';
+        el.innerHTML = '<span class="dot"></span> Offline';
+      }
+    }
+
+    async function checkInventoryHealth() {
+      const el = document.getElementById('status-inv');
+      try {
+        const res = await fetch(`${INV_URL}/soap?wsdl`, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          el.className = 'status online';
+          el.innerHTML = '<span class="dot"></span> Online';
+        } else throw new Error();
+      } catch {
+        el.className = 'status offline';
+        el.innerHTML = '<span class="dot"></span> Offline';
+      }
+    }
+
+    async function checkIntegrationHealth() {
+      const el = document.getElementById('status-int');
+      try {
+        const res = await fetch('http://localhost:15672/api/overview', {
+          headers: { 'Authorization': 'Basic ' + btoa('admin:admin123') },
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const consumers = data.object_totals?.consumers || 0;
+          el.className = 'status online';
+          el.innerHTML = `<span class="dot"></span> Online (${consumers} consumers)`;
+        } else throw new Error();
+      } catch {
+        el.className = 'status offline';
+        el.innerHTML = '<span class="dot"></span> Offline';
+      }
+    }
+
+    async function checkAllHealth() {
+      await Promise.all([
+        checkHealth(POS_URL, 'status-pos'),
+        checkHealth(ECOM_URL, 'status-ecom'),
+        checkHealth(CRM_URL, 'status-crm'),
+        checkInventoryHealth(),
+        checkHealth(ACC_URL, 'status-acc'),
+        checkIntegrationHealth()
+      ]);
+    }
+
+    // ── Load E-commerce Orders ─────────────────────────────────────────────
+    async function loadEcommerceOrders() {
+      const tbody = document.getElementById('ecommerce-table');
+      try {
+        const res = await fetch(`${ECOM_URL}/orders`);
+        const data = await res.json();
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">Belum ada order e-commerce</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(o => `
+          <tr>
+            <td style="font-family:monospace;font-size:0.75rem">${o.order_id || o.id || '-'}</td>
+            <td>${o.customer_name || 'Guest'}</td>
+            <td>${o.customer_email || '-'}</td>
+            <td class="total-badge">Rp ${Number(o.total_amount || 0).toLocaleString('id-ID')}</td>
+          </tr>
+        `).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty" style="color:#f87171">Gagal load order E-commerce — pastikan E-commerce Service jalan</td></tr>';
+      }
+    }
+
+    // ── Load CRM Customers ─────────────────────────────────────────────────
+    async function loadCRMCustomers() {
+      const tbody = document.getElementById('crm-table');
+      try {
+        const res = await fetch(`${CRM_URL}/customers`);
+        const data = await res.json();
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">Belum ada data customer di CRM</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(c => `
+          <tr>
+            <td style="font-family:monospace">${c.customer_id || c.id}</td>
+            <td><strong>${c.customer_name || c.name || '-'}</strong></td>
+            <td>${c.customer_email || c.email || '-'}</td>
+            <td><span class="badge-ecommerce">${c.loyalty_status || 'Regular member'}</span></td>
+          </tr>
+        `).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty" style="color:#f87171">Gagal load basis data CRM — pastikan CRM Service jalan</td></tr>';
+      }
+    }
+
+    // ── Load Transactions (POS) ────────────────────────────────────────────
+    async function loadTransactions() {
+      const tbody = document.getElementById('transactions-table');
+      try {
+        const res = await fetch(`${POS_URL}/transactions`);
+        const data = await res.json();
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty">Belum ada transaksi</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(t => `
+          <tr>
+            <td style="font-family:monospace;font-size:0.75rem">${t.id.substring(0,18)}...</td>
+            <td>${t.cashier_id}</td>
+            <td>${t.customer_id}</td>
+            <td class="total-badge">Rp ${Number(t.total_amount).toLocaleString('id-ID')}</td>
+            <td><span class="badge-completed">${t.status}</span></td>
+            <td>${new Date(t.created_at).toLocaleString('id-ID')}</td>
+          </tr>
+        `).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty" style="color:#f87171">Gagal load — pastikan POS Service jalan</td></tr>';
+      }
+    }
+
+    // ── Load Journal (Accounting) ──────────────────────────────────────────
+    async function loadJournal() {
+      const tbody = document.getElementById('journal-table');
+      try {
+        const res = await fetch(`${ACC_URL}/journal/list`);
+        const data = await res.json();
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty">Belum ada jurnal</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(j => `
+          <tr>
+            <td style="font-family:monospace;font-size:0.75rem">${j.transaction_id.substring(0,18)}...</td>
+            <td><span class="${j.event_type === 'sale' ? 'badge-sale' : j.event_type === 'order' ? 'badge-order' : 'badge-refund'}">${j.event_type}</span></td>
+            <td>${j.product_id}</td>
+            <td>Rp ${Number(j.subtotal).toLocaleString('id-ID')}</td>
+            <td class="total-badge">Rp ${Number(j.total_amount).toLocaleString('id-ID')}</td>
+            <td>${new Date(j.recorded_at).toLocaleString('id-ID')}</td>
+          </tr>
+        `).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty" style="color:#f87171">Gagal load — pastikan Accounting Service jalan</td></tr>';
+      }
+    }
+
+    // ── Load Inventory ─────────────────────────────────────────────────────
+    async function loadInventory() {
+      const tbody = document.getElementById('inventory-table');
+      try {
+        const res = await fetch(`${INV_URL}/products`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        tbody.innerHTML = data.map(p => `
+          <tr>
+            <td style="font-family:monospace">${p.product_id}</td>
+            <td>${p.name}</td>
+            <td style="color:${p.stock < 10 ? '#f87171' : '#4ade80'};font-weight:700">${p.stock}</td>
+            <td>Rp ${Number(p.price).toLocaleString('id-ID')}</td>
+          </tr>
+        `).join('');
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty" style="color:#64748b">Endpoint /products tidak tersedia di Inventory Service (SOAP-only)</td></tr>';
+      }
+    }
+
+    // ── Form Items ─────────────────────────────────────────────────────────
+    function addItem() {
+      const container = document.getElementById('items-container');
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        <input type="text" placeholder="Product ID" class="prod-id"/>
+        <input type="text" placeholder="Nama Produk" class="prod-name"/>
+        <input type="number" placeholder="Qty" value="1" min="1" class="prod-qty"/>
+        <input type="number" placeholder="Harga" value="0" min="0" class="prod-price"/>
+        <button class="btn-remove" onclick="removeItem(this)">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function removeItem(btn) {
+      const rows = document.querySelectorAll('.item-row');
+      if (rows.length > 1) btn.closest('.item-row').remove();
+    }
+
+    // ── Submit Transaction ─────────────────────────────────────────────────
+    async function submitTransaction() {
+      const btn = document.getElementById('btn-submit');
+      const alertBox = document.getElementById('alert-box');
+      alertBox.className = 'alert';
+      alertBox.textContent = '';
+
+      const cashier_id = document.getElementById('cashier_id').value.trim();
+      const customer_id = document.getElementById('customer_id').value.trim();
+
+      const items = [];
+      document.querySelectorAll('.item-row').forEach(row => {
+        const pid = row.querySelector('.prod-id').value.trim();
+        const pname = row.querySelector('.prod-name').value.trim();
+        const qty = parseInt(row.querySelector('.prod-qty').value);
+        const price = parseInt(row.querySelector('.prod-price').value);
+        if (pid && qty > 0) items.push({ product_id: pid, product_name: pname, qty, price });
+      });
+
+      if (!cashier_id || !customer_id || items.length === 0) {
+        alertBox.className = 'alert error';
+        alertBox.textContent = 'Lengkapi semua field dan minimal 1 item!';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+
+      try {
+        const res = await fetch(`${POS_URL}/transactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cashier_id, customer_id, items })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alertBox.className = 'alert success';
+          alertBox.textContent = `✅ Transaksi berhasil! ID: ${data.transaction_id || 'OK'} | Total: Rp ${Number(data.total_amount || 0).toLocaleString('id-ID')}`;
+          setTimeout(() => {
+            loadTransactions();
+            loadJournal();
+            loadCRMCustomers();
+          }, 1500);
+        } else {
+          throw new Error(data.error || 'Unknown error');
+        }
+      } catch (e) {
+        alertBox.className = 'alert error';
+        alertBox.textContent = `❌ Error: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Transaksi → POS Service';
+      }
+    }
+
+    // ── Init ───────────────────────────────────────────────────────────────
+    async function initDashboard() {
+      await checkAllHealth();
+      loadTransactions();
+      loadJournal();
+      loadInventory();
+      loadEcommerceOrders();
+      loadCRMCustomers();
+    }
+
+    initDashboard();
+    setInterval(() => { checkAllHealth(); }, 15000);
+    setInterval(() => {
+      loadTransactions();
+      loadJournal();
+      loadEcommerceOrders();
+      loadCRMCustomers();
+    }, 10000);
+  </script>
+</body>
+</html>
